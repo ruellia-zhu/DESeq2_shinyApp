@@ -48,9 +48,8 @@ Salmon/Kallisto 非负小数 Counts 可以导入。App 会提示小数值数量�
 ## 文件说明
 
 - `DESeq2_shinyApp_v1.3.0.r`：当前单文件应用；`app.R` 为目录启动入口。
-- `DESeq2_shinyApp_v1.1.r`、`DESeq2_shinyApp_v1.2.r`：保留的历史单文件版本。
+- `local_archive/legacy_v1.1_v1.2/`：本机保存旧版脚本及对应历史说明，已忽略，不上传到仓库。
 - `rnaseq-shiny-app/`：兼容启动入口，复用 v1.3.0；旧 UI/Server 存放于 `legacy/`，旧模块保留为历史代码。
-- 根目录的更新说明及修复说明：历史开发记录。
 - `DESeq2差异分析shinyApp演示.mp4`：演示视频。
 
 ## 验证
@@ -61,7 +60,7 @@ Salmon/Kallisto 非负小数 Counts 可以导入。App 会提示小数值数量�
 source("tests/regression_v130.R")
 ```
 
-验证包括输入边界、奇数/偶数样品 PCA、结果失效、实时阈值分类、与 v1.2 相同环境下的真实 DESeq2 统计结果对照，以及三个启动入口。
+验证包括输入边界、奇数/偶数样品 PCA、结果失效、实时阈值分类、真实 DESeq2 分析及三个启动入口。若本地归档中存在 v1.2 脚本，还会在相同环境下对照新旧统计结果；没有归档的新克隆仓库也可运行当前版本回归。可通过环境变量 `DESEQ2_V12_BASELINE` 指定其他旧版脚本路径。
 
 真实浏览器回归需要 Playwright 和本机 Edge，执行 `node tests/browser_v130.cjs`。可通过 `RSCRIPT_BIN`、`R_TEST_LIBRARY`、`PLAYWRIGHT_MODULE` 指定现有工具路径；本项目的验证使用 Windows R 4.4.2 和既有 R 库。
 
