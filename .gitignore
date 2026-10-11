@@ -13,3 +13,6 @@
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local validation reports, exports and runtime files
+validation/
