@@ -1182,7 +1182,7 @@ server <- function(input, output, session) {
       validate_thresholds(input$fc_threshold, input$pval_threshold, input$pvalue_type)
       NULL
     }, error = function(e) conditionMessage(e))
-    validate(need(is.null(validation_error), validation_error))
+    shiny::validate(shiny::need(is.null(validation_error), validation_error))
     classify_results(values$raw_deseq_result, input$fc_threshold, input$pval_threshold, input$pvalue_type)
   })
 
@@ -1443,7 +1443,7 @@ server <- function(input, output, session) {
   })
 
   pca_plot_object <- reactive({
-    validate(need(!is.null(values$pca_data), values$pca_error %||% "PCA尚未完成"))
+    shiny::validate(shiny::need(!is.null(values$pca_data), values$pca_error %||% "PCA尚未完成"))
     scores <- values$pca_data$scores
     pal <- input$pca_colors %||% "Set1"
     has_groups <- !is.null(values$sample_groups) && nrow(values$sample_groups) > 0
@@ -1932,8 +1932,8 @@ server <- function(input, output, session) {
     if (input$show_labels) {
       sort_column <- if (input$pvalue_type == "padj") "padj" else "pvalue"
       top_genes <- df %>%
-        filter(Regulation != "NS") %>%
-        arrange(!!sym(sort_column)) %>%
+        dplyr::filter(Regulation != "NS") %>%
+        dplyr::arrange(!!rlang::sym(sort_column)) %>%
         head(input$top_genes)
 
       if (nrow(top_genes) > 0) {
@@ -1955,7 +1955,7 @@ server <- function(input, output, session) {
     if (input$show_custom_labels && length(values$selected_genes_for_label) > 0) {
       custom_genes_list <- values$selected_genes_for_label
       custom_genes_data <- df %>%
-        filter(Gene_ID %in% custom_genes_list)
+        dplyr::filter(Gene_ID %in% custom_genes_list)
 
       if (nrow(custom_genes_data) > 0) {
         p <- p + geom_point(
