@@ -22,6 +22,12 @@ library(rlang)  # 添加rlang库以支持!!sym()
 
 
 APP_VERSION <- "1.4.0"
+if (packageVersion("bslib") < "0.5.0") {
+  stop(sprintf(
+    "DESeq2 Shiny App v%s 需要 bslib >= 0.5.0（当前版本：%s），请运行 install.packages('bslib') 升级。",
+    APP_VERSION, as.character(packageVersion("bslib"))
+  ), call. = FALSE)
+}
 DESEQ2_VERSION <- as.character(packageVersion("DESeq2"))
 EXPORT_DPI <- 300
 options(shiny.maxRequestSize = 100 * 1024^2)
@@ -175,8 +181,36 @@ app_theme <- bs_theme(
   "accordion-button-active-color" = "#3F6D68"
 )
 
+page_navbar_compat <- function(..., use_navbar_options = exists("navbar_options", where = asNamespace("bslib"), mode = "function")) {
+  args <- list(...)
+  if (isTRUE(use_navbar_options)) {
+    args$navbar_options <- bslib::navbar_options(bg = "#FAF8F4", theme = "light", underline = FALSE)
+  } else {
+    args$bg <- "#FAF8F4"
+    args$inverse <- FALSE
+    if ("underline" %in% names(formals(bslib::page_navbar))) {
+      args$underline <- FALSE
+    }
+  }
+  do.call(bslib::page_navbar, args)
+}
+
+navset_card_compat <- if (exists("navset_card_underline", where = asNamespace("bslib"), mode = "function")) {
+  bslib::navset_card_underline
+} else {
+  bslib::navset_card_tab
+}
+
+plot_output_compat <- function(outputId, width = "auto", height = "auto") {
+  args <- list(outputId = outputId, width = width, height = height)
+  if ("fill" %in% names(formals(shiny::plotOutput))) {
+    args$fill <- FALSE
+  }
+  do.call(shiny::plotOutput, args)
+}
+
 # 定义UI（方案 A：现代研究分析平台）
-ui <- page_navbar(
+ui <- page_navbar_compat(
   id = "main_nav",
   title = div(
     class = "brand-title-block",
@@ -187,7 +221,6 @@ ui <- page_navbar(
   theme = app_theme,
   fillable = FALSE,
   fluid = TRUE,
-  navbar_options = navbar_options(bg = "#FAF8F4", theme = "light", underline = FALSE),
 
   header = tagList(
     tags$head(
@@ -758,7 +791,7 @@ ui <- page_navbar(
               downloadButton("download_pca_pdf", "PDF (矢量)", class = "btn btn-outline-secondary btn-sm w-100")
             )
           ),
-          navset_card_underline(
+          navset_card_compat(
             id = "preview_tabs",
             full_screen = TRUE,
             nav_panel(
@@ -772,7 +805,7 @@ ui <- page_navbar(
               value = "preview_pca",
               icon = icon("circle-dot"),
               div(class = "plot-stage pt-2", style = "flex: 0 0 auto;",
-                  plotOutput("pca_plot", width = "auto", height = "auto", fill = FALSE))
+                  plot_output_compat("pca_plot", width = "auto", height = "auto"))
             )
           )
         )
@@ -1130,7 +1163,7 @@ ui <- page_navbar(
             card_body(
               fillable = FALSE,
               class = "plot-stage",
-              plotOutput("volcano_plot", width = "auto", height = "auto", fill = FALSE)
+              plot_output_compat("volcano_plot", width = "auto", height = "auto")
             )
           )
         )
