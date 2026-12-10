@@ -1,6 +1,6 @@
 """Verify actual downloaded PNG/TIFF/PDF dimensions and rendered content.
 
-Run after browser_v130.cjs; requires Pillow and PyMuPDF.
+Run after browser_v140.cjs; requires Pillow and PyMuPDF.
 """
 from pathlib import Path
 import json
@@ -8,7 +8,7 @@ import fitz
 from PIL import Image
 
 root = Path(__file__).resolve().parents[1]
-out = root / "validation" / "v1.3.0"
+out = root / "validation" / "v1.4.0"
 checks = []
 for name, size in [
     ("pca.png", (800, 800)),
@@ -37,7 +37,7 @@ for name, pixels in [("volcano.pdf", (1200, 800)), ("browser_volcano.pdf", (1000
         assert abs(page.rect.height - expected[1]) < 0.02
         assert "log2(Fold Change)" in page.get_text()
         if name.startswith("browser"):
-            assert "Volcano export v1.3.0" in page.get_text()
+            assert "Volcano export v1.4.0" in page.get_text()
             assert "调控方向" in page.get_text(), "Chinese PDF legend was lost"
             chinese_glyphs = {
                 chr(char[0]): char[1]
@@ -57,6 +57,6 @@ for name, pixels in [("volcano.pdf", (1200, 800)), ("browser_volcano.pdf", (1000
 
 report = json.loads((out / "browser_report.json").read_text())
 assert report["passed"] and not report["errors"]
-assert len(report["entryPoints"]) == 3
+assert len(report["entryPoints"]) == 2
 (out / "export_verification.json").write_text(json.dumps({"passed": True, "checks": checks}, indent=2))
-print(f"EXPORT_VERIFICATION_PASS: {len(checks)} files; 3 launch paths; zero browser errors")
+print(f"EXPORT_VERIFICATION_PASS: {len(checks)} files; 2 launch paths; zero browser errors")

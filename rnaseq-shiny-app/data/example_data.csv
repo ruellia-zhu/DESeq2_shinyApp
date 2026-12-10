@@ -1,5 +1,0 @@
-sample,fastq_1,fastq_2,strandedness
-sample1,/path/to/sample1_R1.fastq.gz,/path/to/sample1_R2.fastq.gz,auto
-sample2,/path/to/sample2_R1.fastq.gz,/path/to/sample2_R2.fastq.gz,auto
-sample3,/path/to/sample3_R1.fastq.gz,/path/to/sample3_R2.fastq.gz,auto
-sample4,/path/to/sample4_R1.fastq.gz,/path/to/sample4_R2.fastq.gz,auto

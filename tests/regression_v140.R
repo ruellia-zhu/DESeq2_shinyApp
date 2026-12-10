@@ -1,17 +1,18 @@
-# Run from the repository root: Rscript --vanilla tests/regression_v130.R
+# Run from the repository root: Rscript --vanilla tests/regression_v140.R
 # Test artifacts are local and ignored by Git.
 if (.Platform$OS.type == "windows" && dir.exists("E:/Rdata/library")) {
   .libPaths(c("E:/Rdata/library", .libPaths()))
 }
 options(mc.cores = 2)
+Sys.setenv(SHINY_NO_BROWSER = "1")
 suppressPackageStartupMessages(library(shiny))
 suppressPackageStartupMessages(library(testthat))
 root <- normalizePath(".", winslash = "/", mustWork = TRUE)
-out <- file.path(root, "validation", "v1.3.0")
+out <- file.path(root, "validation", "v1.4.0")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 app <- new.env(parent = globalenv())
-app_object <- source(file.path(root, "DESeq2_shinyApp_v1.3.0.r"), local = app)$value
-stopifnot(inherits(app_object, "shiny.appobj"), app$APP_VERSION == "1.3.0")
+app_object <- source(file.path(root, "DESeq2_shinyApp_v1.4.0.r"), local = app)$value
+stopifnot(inherits(app_object, "shiny.appobj"), app$APP_VERSION == "1.4.0")
 
 set.seed(1011)
 counts <- data.frame(matrix(rnbinom(300 * 6, mu = 100, size = 8), nrow = 300))
@@ -33,13 +34,18 @@ write_counts(fractional, "fractional_counts.csv")
 upload <- function(name) data.frame(name = name, size = file.info(file.path(out, name))$size,
   type = "text/csv", datapath = file.path(out, name))
 default_inputs <- list(fc_threshold = 2, pval_threshold = 0.05, pvalue_type = "padj",
-  pca_theme = "minimal", pca_width = 800, pca_height = 800, volcano_theme = "minimal",
-  volcano_width = 1200, volcano_height = 800, up_color = "#e74c3c", down_color = "#3498db",
-  ns_color = "#95a5a6", point_size = 1, show_threshold_labels = FALSE, show_labels = FALSE,
+  pca_top_genes = "2000", pca_theme = "minimal", pca_colors = "Set1", pca_width = 800, pca_height = 800,
+  volcano_theme = "minimal", volcano_width = 1200, volcano_height = 800,
+  up_color = "#e74c3c", down_color = "#3498db", ns_color = "#95a5a6",
+  point_size = 1, show_threshold_labels = FALSE, show_labels = FALSE,
   show_custom_labels = FALSE, volcano_title = "Volcano", legend_title = "Regulation",
   legend_position = "bottom", top_genes = 10, filter_zero_genes = TRUE,
   filter_low_expression = FALSE, filter_by_total = FALSE, filter_by_mean = FALSE)
 groups <- data.frame(Sample = names(counts), Group = rep(c("CK", "T"), each = 3))
+
+test_that("legacy rnaseq-shiny-app folder is removed", {
+  expect_false(dir.exists(file.path(root, "rnaseq-shiny-app")))
+})
 
 test_that("invalid CSVs fail without losing IDs or repairing duplicate headers", {
   parsed <- app$read_count_matrix(file.path(out, "six_samples.csv"))
@@ -78,13 +84,21 @@ test_that("input preparation preserves sample alignment and explicitly rounds", 
   expect_error(app$prepare_deseq_input(bad_counts, groups), "非法Counts")
 })
 
-test_that("PCA handles odd and even sample counts without changing preprocessing", {
+test_that("PCA handles odd/even sample counts and TOP gene counts", {
   for (n in c(2, 3, 5, 6)) {
     p <- app$compute_pca(counts[, seq_len(n), drop = FALSE])
     expect_equal(nrow(p$scores), n)
     expect_length(p$variance, 2)
     expect_true(all(is.finite(as.matrix(p$scores[, c("PC1", "PC2")]))))
   }
+  p_default <- app$compute_pca(counts)
+  p_all <- app$compute_pca(counts, top_n = "all")
+  expect_equal(p_default$scores, p_all$scores)
+  expect_equal(p_default$genes, 300)
+  p_100 <- app$compute_pca(counts, top_n = "100")
+  expect_equal(p_100$genes, 100)
+  expect_error(app$compute_pca(counts, top_n = 10), "不小于 50")
+  expect_error(app$compute_pca(counts, top_n = "bad"), "不小于 50")
   expect_error(app$compute_pca(counts * 0), "非零基因")
   expect_error(app$compute_pca(counts[1:49, ]), "50")
   constants <- counts; constants[,] <- 10
@@ -104,8 +118,8 @@ test_that("classification handles boundaries, NA, zero LFC and P-value choice", 
 })
 
 # Historical baseline is optional and is never required by a fresh clone.
-legacy_path <- Sys.getenv("DESEQ2_V12_BASELINE", unset = file.path(root,
-  "local_archive", "legacy_v1.1_v1.2", "DESeq2_shinyApp_v1.2.r"))
+legacy_path <- Sys.getenv("DESEQ2_BASELINE", unset = file.path(root,
+  "local_archive", "legacy_v1.3.0", "DESeq2_shinyApp_v1.3.0.r"))
 has_baseline <- file.exists(legacy_path)
 baseline <- baseline_pca <- NULL
 if (has_baseline) {
@@ -116,30 +130,41 @@ if (has_baseline) {
     session$setInputs(count_file = upload("six_samples.csv"), confirm_data = 1,
       ck_samples = names(counts)[1:3], t_samples = names(counts)[4:6], confirm_groups = 1)
     session$setInputs(run_deseq = 1)
-    stopifnot(!is.null(values$deseq_result))
-    baseline <<- values$deseq_result
+    stopifnot(!is.null(values$raw_deseq_result))
+    baseline <<- deseq_result()
     baseline_pca <<- values$pca_data
   })
-} else message("No optional v1.2 baseline found; testing the current implementation only.")
+} else message("No optional v1.3.0 baseline found; testing the current implementation only.")
 
-test_that("actual DESeq2 runs and server transitions clear stale results", {
+test_that("actual DESeq2 runs, auto-imports, matches v1.3.0 numerically, and clears stale results", {
   testServer(app$server, {
     do.call(session$setInputs, default_inputs)
-    session$setInputs(count_file = upload("six_samples.csv"), confirm_data = 1,
-      ck_samples = names(counts)[1:3], t_samples = names(counts)[4:6], confirm_groups = 1)
+    session$setInputs(count_file = upload("six_samples.csv"))
+    expect_identical(values$data_filename, "six_samples.csv")
+    expect_s3_class(pca_plot_object(), "ggplot")
+    session$setInputs(pca_colors = "viridis")
+    expect_s3_class(pca_plot_object(), "ggplot")
+    session$setInputs(pca_colors = "Set1")
+
+    session$setInputs(ck_samples = names(counts)[1:3], t_samples = names(counts)[4:6], confirm_groups = 1)
+    expect_s3_class(pca_plot_object(), "ggplot")
     session$setInputs(run_deseq = 1)
     expect_equal(nrow(deseq_result()), 300)
     current <- deseq_result()
     if (has_baseline) {
-      columns <- setdiff(names(baseline), "Regulation")
-      expect_equal(current[match(baseline$Gene_ID, current$Gene_ID), columns], baseline[, columns], tolerance = 1e-12)
-      expect_equal(values$pca_data$scores$PC1, baseline_pca$PC1, tolerance = 1e-12)
-      expect_equal(values$pca_data$scores$PC2, baseline_pca$PC2, tolerance = 1e-12)
+      expect_equal(current, baseline, tolerance = 1e-12)
+      expect_equal(values$pca_data$scores, baseline_pca$scores, tolerance = 1e-12)
+      expect_equal(values$pca_data$variance, baseline_pca$variance, tolerance = 1e-12)
     }
     raw <- values$raw_deseq_result
     metadata <- values$analysis_metadata
     expect_equal(metadata$rounded_cells, 0)
-    expect_true(grepl("v1.3.0|1.3.0", output$deseq_summary))
+    expect_true(grepl("v1.4.0|1.4.0", output$deseq_summary))
+
+    session$setInputs(pca_top_genes = "100")
+    expect_equal(values$pca_data$genes, 100)
+    session$setInputs(pca_top_genes = "2000")
+    expect_equal(values$pca_data$genes, 300)
 
     session$setInputs(fc_threshold = 10, pvalue_type = "pvalue", pval_threshold = .001)
     expect_identical(values$raw_deseq_result, raw)
@@ -154,6 +179,8 @@ test_that("actual DESeq2 runs and server transitions clear stale results", {
     ggplot2::set_last_plot(volcano_plot_object())
     expect_identical(pca_plot_object()$labels$title, "PCA分析")
     app$export_plot(pca_plot_object(), file.path(out, "pca.png"), 800, 800, "png")
+    app$export_plot(pca_plot_object(), file.path(out, "pca.pdf"), 800, 800, "pdf")
+    expect_true(file.info(file.path(out, "pca.pdf"))$size > 1000)
     for (device in c("png", "tiff", "pdf")) {
       app$export_plot(volcano_plot_object(), file.path(out, paste0("volcano.", device)), 1200, 800, device)
     }
@@ -178,19 +205,19 @@ test_that("actual DESeq2 runs and server transitions clear stale results", {
     session$setInputs(reset_filtering = 1)
     expect_equal(values$count_data, counts); expect_null(deseq_result())
     restore_result()
-    session$setInputs(count_file = upload("three_samples.csv"), confirm_data = 2)
+    session$setInputs(count_file = upload("three_samples.csv"))
     expect_equal(nrow(values$pca_data$scores), 3)
     expect_null(values$sample_groups); expect_null(deseq_result())
     expect_identical(values$data_filename, "three_samples.csv")
     restore_result()
     confirmed <- values$count_data
-    session$setInputs(count_file = upload("invalid_negative.csv"), confirm_data = 3)
+    session$setInputs(count_file = upload("invalid_negative.csv"))
     expect_identical(values$count_data, confirmed)
     expect_identical(values$data_filename, "three_samples.csv")
     expect_identical(values$raw_deseq_result, raw)
     session$setInputs(reset_groups = 1)
     expect_null(deseq_result()); expect_null(values$sample_groups)
-    session$setInputs(count_file = upload("fractional_counts.csv"), confirm_data = 4)
+    session$setInputs(count_file = upload("fractional_counts.csv"))
     expect_identical(values$count_data, fractional)
     expect_null(deseq_result())
     session$setInputs(ck_samples = "CK1", t_samples = "T1", confirm_groups = 3)
@@ -201,22 +228,18 @@ test_that("actual DESeq2 runs and server transitions clear stale results", {
   })
 })
 
-test_that("all three supported entry points return the current app", {
-  expect_s3_class(source("app.R", local = new.env(parent = globalenv()))$value, "shiny.appobj")
-  previous <- getwd()
-  setwd(file.path(root, "rnaseq-shiny-app"))
-  on.exit(setwd(previous))
-  compat <- new.env(parent = globalenv())
-  source("global.R", local = compat)
-  expect_identical(compat$.compat_app_env$APP_VERSION, "1.3.0")
-  expect_identical(source("ui.R", local = compat)$value, compat$.compat_app_env$ui)
-  expect_identical(source("server.R", local = compat)$value, compat$.compat_app_env$server)
-  expect_s3_class(source("app.R", local = new.env(parent = globalenv()))$value, "shiny.appobj")
+test_that("both supported entry points return the current v1.4.0 app", {
+  app_from_root <- source("app.R", local = new.env(parent = globalenv()))$value
+  expect_s3_class(app_from_root, "shiny.appobj")
+  direct_env <- new.env(parent = globalenv())
+  app_from_file <- source("DESeq2_shinyApp_v1.4.0.r", local = direct_env)$value
+  expect_s3_class(app_from_file, "shiny.appobj")
+  expect_identical(direct_env$APP_VERSION, "1.4.0")
 })
 
-writeLines(c("PASS: input validation, fractional counts, odd/even PCA, classification boundaries",
-  if (has_baseline) "PASS: real DESeq2 and PCA match v1.2 in the same package environment" else
-    "NOT RUN: optional v1.2 baseline comparison; current-version DESeq2 regression passed",
-  "PASS: state invalidation, rejected imports, failed analysis, current plot exports, entry points",
+writeLines(c("PASS: legacy folder removed, auto-import, input validation, fractional counts, odd/even & TOP-N PCA, classification boundaries",
+  if (has_baseline) "PASS: real DESeq2 and PCA match v1.3.0 in the same package environment" else
+    "NOT RUN: optional v1.3.0 baseline comparison; current-version DESeq2 regression passed",
+  "PASS: state invalidation, rejected imports, failed analysis, PNG/TIFF/PDF exports for PCA and Volcano, both entry points",
   paste("R:", R.version.string), paste("DESeq2:", packageVersion("DESeq2"))), file.path(out, "server_test_summary.txt"))
-cat("ALL_V130_SERVER_TESTS_PASS\n")
+cat("ALL_V140_SERVER_TESTS_PASS\n")
