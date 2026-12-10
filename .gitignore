@@ -14,7 +14,8 @@
 Thumbs.db
 desktop.ini
 
-# Local validation reports, exports and runtime files
+# Local validation reports, tests, exports and runtime files
+tests/
 validation/
 
 # Historical versions and notes retained only on this machine

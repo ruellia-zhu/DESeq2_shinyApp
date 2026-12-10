@@ -49,21 +49,6 @@ Salmon/Kallisto 非负小数 Counts 可以导入。App 会提示小数值数量�
 ## 文件说明
 
 - `DESeq2_shinyApp_v1.4.0.r`：当前单文件应用；`app.R` 为目录启动入口。
-- `local_archive/`：本机保存旧版脚本（v1.1/v1.2/v1.3.0）及旧版演示视频，已忽略，不上传到仓库。
 - `DESeq2差异分析shinyApp演示.mp4`：v1.4.0 全流程操作演示视频。
-
-## 验证
-
-服务端回归（需要 `testthat`）：
-
-```r
-source("tests/regression_v140.R")
-```
-
-验证包括输入边界、奇数/偶数样品及不同 TOP 基因数/配色 PCA、结果失效、实时阈值分类、真实 DESeq2 分析及两个启动入口。若本地归档中存在 v1.3.0 脚本，还会在相同环境下对照新旧统计结果；没有归档的新克隆仓库也可运行当前版本回归。可通过环境变量 `DESEQ2_BASELINE` 指定其他旧版脚本路径。
-
-真实浏览器回归需要 Playwright 和本机 Edge，执行 `node tests/browser_v140.cjs`。可通过 `RSCRIPT_BIN`、`R_TEST_LIBRARY`、`PLAYWRIGHT_MODULE` 指定现有工具路径；本项目的验证使用 Windows R 4.4.2 和既有 R 库。
-
-导出校验执行 `python tests/verify_exports.py`，需要 Pillow 和 PyMuPDF，检查 PNG/TIFF 像素、PDF 页面尺寸及中文文字。验证输出保存在本地 `validation/v1.4.0/`，不提交到 Git。
 
 本次升级不改变 DESeq2 设计（T 对比 CK）和既有统计/PCA 核心算法。详细变更见 [更新日志](CHANGELOG.md)。
