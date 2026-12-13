@@ -1070,9 +1070,9 @@ ui <- page_navbar(
               ),
               accordion_panel(
                 title = "颜色与图例",
-                colourInput("up_color", "上调基因颜色", value = "#e74c3c"),
-                colourInput("down_color", "下调基因颜色", value = "#3498db"),
-                colourInput("ns_color", "非显著基因颜色", value = "#95a5a6"),
+                colourpicker::colourInput("up_color", "上调基因颜色", value = "#e74c3c"),
+                colourpicker::colourInput("down_color", "下调基因颜色", value = "#3498db"),
+                colourpicker::colourInput("ns_color", "非显著基因颜色", value = "#95a5a6"),
                 numericInput("point_size", "点大小", value = 1, min = 0.1, max = 10, step = 0.1),
                 checkboxInput("show_threshold_labels", "显示阈值标签", value = TRUE),
                 textInput("legend_title", "图例标题", value = "调控方向"),
@@ -1095,7 +1095,7 @@ ui <- page_navbar(
                 checkboxInput("show_custom_labels", "显示自选基因标签", value = FALSE),
                 conditionalPanel(
                   condition = "input.show_custom_labels",
-                  colourInput("custom_label_color", "自选基因标签颜色", value = "#ff6b6b"),
+                  colourpicker::colourInput("custom_label_color", "自选基因标签颜色", value = "#ff6b6b"),
                   h6("基因搜索和选择:", class = "mt-2 mb-1"),
                   div(
                     class = "callout-muted",
